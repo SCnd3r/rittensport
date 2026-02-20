@@ -1,0 +1,726 @@
+﻿<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live Gemiddelde Snelheid</title>
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+  <style>
+    :root {
+      --bg: #eef3f8;
+      --card: #ffffff;
+      --text: #132030;
+      --muted: #526476;
+      --primary: #0f62fe;
+      --danger: #d7263d;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      font-family: "Segoe UI", Tahoma, sans-serif;
+      background: radial-gradient(circle at top, #f8fbff, var(--bg));
+      color: var(--text);
+      padding: 16px;
+    }
+
+    .app {
+      width: min(100%, 560px);
+      background: var(--card);
+      border-radius: 14px;
+      padding: 20px;
+      box-shadow: 0 10px 30px rgba(19, 32, 48, 0.12);
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      font-size: 1.4rem;
+    }
+
+    p {
+      margin: 0 0 18px;
+      color: var(--muted);
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .metric {
+      background: #f5f8fc;
+      border: 1px solid #d9e3ee;
+      border-radius: 10px;
+      padding: 10px;
+    }
+
+    .label {
+      display: block;
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 3px;
+    }
+
+    .value {
+      font-size: 1.15rem;
+      font-weight: 700;
+    }
+
+    .controls {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .km-controls {
+      margin-top: 10px;
+      margin-bottom: 14px;
+      padding: 10px;
+      border: 1px solid #d9e3ee;
+      border-radius: 10px;
+      background: #f7fafe;
+    }
+
+    .km-controls h2 {
+      margin: 0 0 8px;
+      font-size: 1rem;
+    }
+
+    .km-buttons {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .km-btn {
+      background: #4d5d70;
+    }
+
+    .km-btn.active {
+      background: #0f62fe;
+    }
+
+    #kmModeStatus {
+      margin-top: 8px;
+      font-size: 0.9rem;
+      color: var(--muted);
+      min-height: 1.1em;
+    }
+
+    #map {
+      width: 100%;
+      height: 300px;
+      border: 1px solid #d9e3ee;
+      border-radius: 10px;
+      margin-bottom: 14px;
+      overflow: hidden;
+    }
+
+    .target {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .target input {
+      width: 120px;
+      border: 1px solid #c9d6e5;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.95rem;
+    }
+
+    .arrival {
+      margin-top: 14px;
+      border: 1px solid #d9e3ee;
+      border-radius: 10px;
+      padding: 12px;
+      background: #f7fafe;
+    }
+
+    .arrival h2 {
+      margin: 0 0 10px;
+      font-size: 1rem;
+    }
+
+    .arrival-grid {
+      display: grid;
+      gap: 8px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .arrival-grid input,
+    .arrival-grid select {
+      width: 100%;
+      border: 1px solid #c9d6e5;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.95rem;
+      background: #fff;
+    }
+
+    #customSpeedWrap { display: none; }
+
+    #arrivalOutput {
+      margin-top: 10px;
+      font-size: 0.95rem;
+      color: var(--text);
+      font-weight: 600;
+      min-height: 1.2em;
+    }
+
+    #liveArrivalOutput {
+      margin-top: 6px;
+      font-size: 0.92rem;
+      color: var(--muted);
+      min-height: 1.2em;
+    }
+
+    .schema-bar {
+      margin-top: 10px;
+      margin-bottom: 16px;
+    }
+
+    .schema-track {
+      position: relative;
+      width: 100%;
+      height: 16px;
+      border-radius: 999px;
+      background: linear-gradient(to right, #d7263d 0%, #f2c94c 45%, #1f9d55 50%, #f2c94c 55%, #d7263d 100%);
+      border: 1px solid #c9d6e5;
+    }
+
+    .schema-marker {
+      position: absolute;
+      top: 50%;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #132030;
+      border: 2px solid #fff;
+      transform: translate(-50%, -50%);
+      left: 50%;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+    }
+
+    .schema-legend {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 6px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    button {
+      border: none;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      color: white;
+      background: var(--primary);
+    }
+
+    button.secondary { background: #4d5d70; }
+    button.danger { background: var(--danger); }
+
+    #status {
+      margin-top: 14px;
+      font-size: 0.92rem;
+      color: var(--muted);
+      min-height: 1.2em;
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <h1>Auto Snelheid Live</h1>
+    <p>Volg live afstand, tijd en gemiddelde snelheid via GPS.</p>
+
+    <section class="metrics">
+      <article class="metric">
+        <span class="label">Huidige snelheid</span>
+        <span id="huidigeSnelheid" class="value">0.0 km/u</span>
+      </article>
+      <article class="metric">
+        <span class="label">Gemiddelde snelheid</span>
+        <span id="gemSnelheid" class="value">0.0 km/u</span>
+      </article>
+      <article class="metric">
+        <span class="label">Afstand</span>
+        <span id="afstand" class="value">0.000 km</span>
+      </article>
+      <article class="metric">
+        <span class="label">Tijd</span>
+        <span id="tijd" class="value">00:00:00</span>
+      </article>
+      <article class="metric">
+        <span class="label">Voor/Achter op schema</span>
+        <span id="schemaVerschil" class="value">0.000 km (op schema)</span>
+      </article>
+    </section>
+
+    <div class="target">
+      <label for="targetSpeed">Doelsnelheid:</label>
+      <input type="number" id="targetSpeed" min="0" step="0.1" value="25" />
+      <span>km/u</span>
+    </div>
+
+    <section class="schema-bar">
+      <div class="schema-track">
+        <div id="schemaMarker" class="schema-marker"></div>
+      </div>
+      <div class="schema-legend">
+        <span>Achter</span>
+        <span>Op schema</span>
+        <span>Voor</span>
+      </div>
+    </section>
+
+    <div id="map"></div>
+
+    <div class="controls">
+      <button id="startBtn">Start volgen</button>
+      <button id="stopBtn" class="secondary">Stop</button>
+      <button id="resetBtn" class="danger">Reset</button>
+    </div>
+
+    <section class="km-controls">
+      <h2>Kilometerteller</h2>
+      <div class="km-buttons">
+        <button id="kmDownBtn" class="km-btn">Terug tellen</button>
+        <button id="kmPauseBtn" class="km-btn">Pauze</button>
+        <button id="kmUpBtn" class="km-btn active">Verder tellen</button>
+        <button id="kmResetBtn" class="danger">Reset teller</button>
+      </div>
+      <div id="kmModeStatus">Tellerstand: verder tellen</div>
+    </section>
+
+    <section class="arrival">
+      <h2>Aankomst berekenen</h2>
+      <div class="arrival-grid">
+        <label>
+          Starttijd
+          <input type="time" id="calcStartTime" value="20:00" />
+        </label>
+        <label>
+          Afstand (km)
+          <input type="number" id="calcDistance" min="0" step="0.1" value="30" />
+        </label>
+        <label>
+          Snelheid bron
+          <select id="calcSpeedMode">
+            <option value="target">Doelsnelheid</option>
+            <option value="average">Live gemiddelde</option>
+            <option value="custom">Handmatig</option>
+          </select>
+        </label>
+        <label id="customSpeedWrap">
+          Handmatige snelheid (km/u)
+          <input type="number" id="customSpeed" min="0" step="0.1" value="25" />
+        </label>
+      </div>
+      <div id="arrivalOutput">Vul starttijd en afstand in.</div>
+      <div id="liveArrivalOutput">Live aankomsttijd verschijnt tijdens het rijden.</div>
+    </section>
+
+    <div id="status">Klik op "Start volgen" en geef locatie-toegang.</div>
+  </main>
+
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+  <script>
+    const huidigeSnelheidEl = document.getElementById('huidigeSnelheid');
+    const gemSnelheidEl = document.getElementById('gemSnelheid');
+    const afstandEl = document.getElementById('afstand');
+    const tijdEl = document.getElementById('tijd');
+    const schemaVerschilEl = document.getElementById('schemaVerschil');
+    const statusEl = document.getElementById('status');
+    const targetSpeedInput = document.getElementById('targetSpeed');
+    const schemaMarkerEl = document.getElementById('schemaMarker');
+    const calcStartTimeInput = document.getElementById('calcStartTime');
+    const calcDistanceInput = document.getElementById('calcDistance');
+    const calcSpeedModeSelect = document.getElementById('calcSpeedMode');
+    const customSpeedWrap = document.getElementById('customSpeedWrap');
+    const customSpeedInput = document.getElementById('customSpeed');
+    const arrivalOutputEl = document.getElementById('arrivalOutput');
+    const liveArrivalOutputEl = document.getElementById('liveArrivalOutput');
+    const kmUpBtn = document.getElementById('kmUpBtn');
+    const kmPauseBtn = document.getElementById('kmPauseBtn');
+    const kmDownBtn = document.getElementById('kmDownBtn');
+    const kmResetBtn = document.getElementById('kmResetBtn');
+    const kmModeStatusEl = document.getElementById('kmModeStatus');
+
+    const startBtn = document.getElementById('startBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const resetBtn = document.getElementById('resetBtn');
+
+    let watchId = null;
+    let timerId = null;
+
+    let isRunning = false;
+    let startTime = null;
+    let elapsedSeconds = 0;
+
+    let totalDistanceKm = 0;
+    let kilometerMode = 'up';
+    let lastPosition = null;
+    let lastPositionTime = null;
+    let lastLiveSpeedKmh = 0;
+    let routePoints = [];
+
+    let map = null;
+    let userMarker = null;
+    let routeLine = null;
+    let hasCenteredMap = false;
+
+    function initMap() {
+      if (typeof L === 'undefined') {
+        statusEl.textContent = 'Kaart kon niet laden. Controleer internetverbinding.';
+        return;
+      }
+
+      map = L.map('map', {
+        center: [52.3676, 4.9041],
+        zoom: 13,
+        zoomControl: true
+      });
+
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap-bijdragers'
+      }).addTo(map);
+
+      userMarker = L.marker([52.3676, 4.9041]).addTo(map);
+      routeLine = L.polyline([], {
+        color: '#0f62fe',
+        weight: 4,
+        opacity: 0.9
+      }).addTo(map);
+    }
+
+    function updateMap(lat, lon) {
+      if (!map || !userMarker || !routeLine) return;
+
+      const point = [lat, lon];
+      routePoints.push(point);
+      userMarker.setLatLng(point);
+      routeLine.setLatLngs(routePoints);
+
+      if (!hasCenteredMap) {
+        map.setView(point, 16);
+        hasCenteredMap = true;
+      } else {
+        map.panTo(point, { animate: true, duration: 0.5 });
+      }
+    }
+
+    function haversineKm(lat1, lon1, lat2, lon2) {
+      const toRad = (deg) => (deg * Math.PI) / 180;
+      const earthRadiusKm = 6371;
+
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+
+      const a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+        Math.sin(dLon / 2) * Math.sin(dLon / 2);
+
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      return earthRadiusKm * c;
+    }
+
+    function formatTime(totalSec) {
+      const h = String(Math.floor(totalSec / 3600)).padStart(2, '0');
+      const m = String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0');
+      const s = String(totalSec % 60).padStart(2, '0');
+      return `${h}:${m}:${s}`;
+    }
+
+    function getTargetSpeed() {
+      const target = Number(targetSpeedInput.value);
+      return Number.isFinite(target) && target >= 0 ? target : 25;
+    }
+
+    function updateKmModeUi() {
+      kmUpBtn.classList.toggle('active', kilometerMode === 'up');
+      kmPauseBtn.classList.toggle('active', kilometerMode === 'pause');
+      kmDownBtn.classList.toggle('active', kilometerMode === 'down');
+
+      if (kilometerMode === 'up') {
+        kmModeStatusEl.textContent = 'Tellerstand: verder tellen';
+      } else if (kilometerMode === 'pause') {
+        kmModeStatusEl.textContent = 'Tellerstand: pauze';
+      } else {
+        kmModeStatusEl.textContent = 'Tellerstand: terug tellen';
+      }
+    }
+
+    function setKilometerMode(mode) {
+      kilometerMode = mode;
+      updateKmModeUi();
+    }
+
+    function getAverageSpeed() {
+      const hours = elapsedSeconds / 3600;
+      return hours > 0 ? totalDistanceKm / hours : 0;
+    }
+
+    function formatClock(date) {
+      const hh = String(date.getHours()).padStart(2, '0');
+      const mm = String(date.getMinutes()).padStart(2, '0');
+      return `${hh}:${mm}`;
+    }
+
+    function getCalcSpeed() {
+      const mode = calcSpeedModeSelect.value;
+      if (mode === 'target') return getTargetSpeed();
+      if (mode === 'average') return getAverageSpeed();
+      const custom = Number(customSpeedInput.value);
+      return Number.isFinite(custom) && custom >= 0 ? custom : 0;
+    }
+
+    function updateArrivalUi() {
+      const startTimeValue = calcStartTimeInput.value;
+      const distance = Number(calcDistanceInput.value);
+      const speed = getCalcSpeed();
+
+      customSpeedWrap.style.display = calcSpeedModeSelect.value === 'custom' ? 'block' : 'none';
+
+      if (!startTimeValue) {
+        arrivalOutputEl.textContent = 'Kies een geldige starttijd.';
+        return;
+      }
+
+      if (!Number.isFinite(distance) || distance <= 0) {
+        arrivalOutputEl.textContent = 'Vul een afstand groter dan 0 km in.';
+        liveArrivalOutputEl.textContent = 'Live aankomsttijd verschijnt tijdens het rijden.';
+        return;
+      }
+
+      if (!Number.isFinite(speed) || speed <= 0) {
+        arrivalOutputEl.textContent = 'Kies een snelheid groter dan 0 km/u.';
+        liveArrivalOutputEl.textContent = 'Live aankomsttijd verschijnt tijdens het rijden.';
+        return;
+      }
+
+      const [h, m] = startTimeValue.split(':').map(Number);
+      const start = new Date();
+      start.setHours(h, m, 0, 0);
+
+      const travelHours = distance / speed;
+      const arrival = new Date(start.getTime() + travelHours * 3600000);
+      const dayOffset = Math.floor((arrival - start) / 86400000);
+
+      let dayText = '';
+      if (dayOffset === 1) dayText = ' (+1 dag)';
+      if (dayOffset > 1) dayText = ` (+${dayOffset} dagen)`;
+
+      arrivalOutputEl.textContent =
+        `Aankomst: ${formatClock(arrival)}${dayText} ` +
+        `(reistijd: ${(travelHours).toFixed(2)} uur, snelheid: ${speed.toFixed(1)} km/u)`;
+
+      const remainingKm = Math.max(0, distance - totalDistanceKm);
+      if (remainingKm === 0) {
+        liveArrivalOutputEl.textContent = 'Bestemming bereikt op basis van ingestelde afstand.';
+        return;
+      }
+
+      const remainingHours = remainingKm / speed;
+      const liveArrival = new Date(Date.now() + remainingHours * 3600000);
+      liveArrivalOutputEl.textContent =
+        `Live ETA: ${formatClock(liveArrival)} (nog ${remainingKm.toFixed(2)} km)`;
+    }
+
+    function updateUi() {
+      const hours = elapsedSeconds / 3600;
+      const avg = getAverageSpeed();
+      const targetSpeed = getTargetSpeed();
+      const expectedDistanceKm = targetSpeed * hours;
+      const diffKm = totalDistanceKm - expectedDistanceKm;
+
+      huidigeSnelheidEl.textContent = `${lastLiveSpeedKmh.toFixed(1)} km/u`;
+      gemSnelheidEl.textContent = `${avg.toFixed(1)} km/u`;
+      afstandEl.textContent = `${totalDistanceKm.toFixed(3)} km`;
+      tijdEl.textContent = formatTime(elapsedSeconds);
+
+      if (Math.abs(diffKm) < 0.005) {
+        schemaVerschilEl.textContent = `${diffKm.toFixed(3)} km (op schema)`;
+      } else if (diffKm > 0) {
+        schemaVerschilEl.textContent = `+${diffKm.toFixed(3)} km (voor)`;
+      } else {
+        schemaVerschilEl.textContent = `${diffKm.toFixed(3)} km (achter)`;
+      }
+
+      const trackLimitKm = 2;
+      const normalized = Math.max(-1, Math.min(1, diffKm / trackLimitKm));
+      const markerPercent = (normalized + 1) * 50;
+      schemaMarkerEl.style.left = `${markerPercent}%`;
+
+      updateArrivalUi();
+    }
+
+    function applyDistanceSegment(segmentKm) {
+      if (kilometerMode === 'up') {
+        totalDistanceKm += segmentKm;
+        return;
+      }
+
+      if (kilometerMode === 'down') {
+        totalDistanceKm = Math.max(0, totalDistanceKm - segmentKm);
+      }
+    }
+
+    function startTimer() {
+      if (timerId) return;
+      timerId = setInterval(() => {
+        if (!isRunning || !startTime) return;
+        elapsedSeconds = Math.floor((Date.now() - startTime) / 1000);
+        updateUi();
+      }, 1000);
+    }
+
+    function stopTimer() {
+      if (!timerId) return;
+      clearInterval(timerId);
+      timerId = null;
+    }
+
+    function onPosition(position) {
+      const { latitude, longitude, speed } = position.coords;
+      const now = position.timestamp;
+
+      let liveSpeed = Number.isFinite(speed) ? speed * 3.6 : 0;
+
+      if (lastPosition) {
+        const segmentKm = haversineKm(
+          lastPosition.lat,
+          lastPosition.lon,
+          latitude,
+          longitude
+        );
+
+        if (segmentKm > 0) {
+          applyDistanceSegment(segmentKm);
+
+          const dtHours = (now - lastPositionTime) / 3600000;
+          if (!Number.isFinite(speed) && dtHours > 0) {
+            liveSpeed = segmentKm / dtHours;
+          }
+        }
+      }
+
+      lastPosition = { lat: latitude, lon: longitude };
+      lastPositionTime = now;
+      updateMap(latitude, longitude);
+
+      lastLiveSpeedKmh = liveSpeed;
+      statusEl.textContent = 'Live tracking actief...';
+      updateUi();
+    }
+
+    function onPositionError(error) {
+      statusEl.textContent = `Locatiefout (${error.code}): ${error.message}`;
+    }
+
+    function startTracking() {
+      if (isRunning) return;
+
+      if (!navigator.geolocation) {
+        statusEl.textContent = 'Geolocatie wordt niet ondersteund in deze browser.';
+        return;
+      }
+
+      setKilometerMode('up');
+      isRunning = true;
+      startTime = Date.now() - elapsedSeconds * 1000;
+
+      watchId = navigator.geolocation.watchPosition(onPosition, onPositionError, {
+        enableHighAccuracy: true,
+        maximumAge: 1000,
+        timeout: 10000
+      });
+
+      startTimer();
+      statusEl.textContent = 'Bezig met starten...';
+    }
+
+    function stopTracking() {
+      if (!isRunning) return;
+      isRunning = false;
+
+      if (watchId !== null) {
+        navigator.geolocation.clearWatch(watchId);
+        watchId = null;
+      }
+
+      stopTimer();
+      lastLiveSpeedKmh = 0;
+      updateUi();
+      statusEl.textContent = 'Tracking gepauzeerd.';
+    }
+
+    function resetTracking() {
+      stopTracking();
+
+      startTime = null;
+      elapsedSeconds = 0;
+      totalDistanceKm = 0;
+      kilometerMode = 'up';
+      lastPosition = null;
+      lastPositionTime = null;
+      lastLiveSpeedKmh = 0;
+      routePoints = [];
+      hasCenteredMap = false;
+
+      if (routeLine) {
+        routeLine.setLatLngs([]);
+      }
+
+      updateKmModeUi();
+      updateUi();
+      statusEl.textContent = 'Gerest. Klik op "Start volgen" om opnieuw te beginnen.';
+    }
+
+    function resetKilometerCounter() {
+      totalDistanceKm = 0;
+      updateUi();
+      statusEl.textContent = 'Kilometerteller is gereset.';
+    }
+
+    startBtn.addEventListener('click', startTracking);
+    stopBtn.addEventListener('click', stopTracking);
+    resetBtn.addEventListener('click', resetTracking);
+    targetSpeedInput.addEventListener('input', updateUi);
+    calcStartTimeInput.addEventListener('input', updateArrivalUi);
+    calcDistanceInput.addEventListener('input', updateArrivalUi);
+    calcSpeedModeSelect.addEventListener('change', updateArrivalUi);
+    customSpeedInput.addEventListener('input', updateArrivalUi);
+    kmUpBtn.addEventListener('click', () => setKilometerMode('up'));
+    kmPauseBtn.addEventListener('click', () => setKilometerMode('pause'));
+    kmDownBtn.addEventListener('click', () => setKilometerMode('down'));
+    kmResetBtn.addEventListener('click', resetKilometerCounter);
+
+    initMap();
+    updateKmModeUi();
+    updateUi();
+  </script>
+</body>
+</html>
