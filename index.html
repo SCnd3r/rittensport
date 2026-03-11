@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="nl">
 <head>
   <meta charset="UTF-8" />
@@ -18,6 +18,9 @@
       --muted: #526476;
       --primary: #0f62fe;
       --danger: #d7263d;
+      --accent: #f0b429;
+      --accent-bg: #fff4cc;
+      --accent-text: #8a4b08;
     }
 
     * { box-sizing: border-box; }
@@ -65,6 +68,22 @@
       padding: 10px;
     }
 
+    .metric.highlight {
+      background: var(--accent-bg);
+      border-color: var(--accent);
+    }
+
+    .metric.highlight .value {
+      color: var(--accent-text);
+    }
+
+    .metric-detail {
+      display: block;
+      margin-top: 4px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
     .label {
       display: block;
       font-size: 0.85rem;
@@ -81,6 +100,38 @@
       display: flex;
       gap: 8px;
       flex-wrap: wrap;
+    }
+
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin: 10px 0 12px;
+      background: #e9f0ff;
+      color: #1d4ed8;
+      border: 1px solid #c7d7ff;
+    }
+
+    .status-chip.paused {
+      background: #f1f5f9;
+      color: #475569;
+      border-color: #cbd5e1;
+    }
+
+    .status-chip.active {
+      background: #e7f7ee;
+      color: #166534;
+      border-color: #9fd5b2;
+    }
+
+    .status-chip.error {
+      background: #fdecec;
+      color: #b42318;
+      border-color: #f5b5b5;
     }
 
     .km-controls {
@@ -125,6 +176,23 @@
       border-radius: 10px;
       margin-bottom: 14px;
       overflow: hidden;
+      position: relative;
+    }
+
+    .map-status {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 12px;
+      background: rgba(255, 255, 255, 0.9);
+      color: var(--muted);
+      font-size: 0.9rem;
+      font-weight: 600;
+      z-index: 500;
+      pointer-events: none;
     }
 
     .target {
@@ -188,6 +256,59 @@
       min-height: 1.2em;
     }
 
+    .history {
+      margin-top: 14px;
+      border: 1px solid #d9e3ee;
+      border-radius: 10px;
+      padding: 12px;
+      background: #ffffff;
+    }
+
+    .history h2 {
+      margin: 0 0 8px;
+      font-size: 1rem;
+    }
+
+    .history-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .history-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: grid;
+      gap: 8px;
+    }
+
+    .history-item {
+      border: 1px solid #d9e3ee;
+      border-radius: 10px;
+      padding: 10px;
+      background: #f9fbff;
+      display: grid;
+      gap: 6px;
+    }
+
+    .history-item strong {
+      font-size: 0.95rem;
+    }
+
+    .history-meta {
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .history-empty {
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
     .schema-bar {
       margin-top: 10px;
       margin-bottom: 16px;
@@ -247,7 +368,7 @@
 </head>
 <body>
   <main class="app">
-    <h1>Auto Snelheid Live</h1>
+    <h1>Made by Tijl for Ringo and Sander / V1.1</h1>
     <p>Volg live afstand, tijd en gemiddelde snelheid via GPS.</p>
 
     <section class="metrics">
@@ -271,6 +392,11 @@
         <span class="label">Voor/Achter op schema</span>
         <span id="schemaVerschil" class="value">0.000 km (op schema)</span>
       </article>
+      <article class="metric highlight">
+        <span class="label">Live ETA (op basis van gereden afstand)</span>
+        <span id="liveEtaValue" class="value">Rijd om de ETA te berekenen.</span>
+        <span id="liveEtaDetail" class="metric-detail"></span>
+      </article>
     </section>
 
     <div class="target">
@@ -278,6 +404,8 @@
       <input type="number" id="targetSpeed" min="0" step="0.1" value="25" />
       <span>km/u</span>
     </div>
+
+    <div id="trackingStatus" class="status-chip paused">Tracking gepauzeerd</div>
 
     <section class="schema-bar">
       <div class="schema-track">
@@ -290,7 +418,9 @@
       </div>
     </section>
 
-    <div id="map"></div>
+    <div id="map">
+      <div id="mapStatus" class="map-status">Kaart offline. Tracking blijft werken.</div>
+    </div>
 
     <div class="controls">
       <button id="startBtn">Start volgen</button>
@@ -337,6 +467,15 @@
       <div id="liveArrivalOutput">Live aankomsttijd verschijnt tijdens het rijden.</div>
     </section>
 
+    <section class="history">
+      <div class="history-actions">
+        <h2>Rittenhistoriek</h2>
+        <button id="clearHistoryBtn" class="danger">Wis historiek</button>
+      </div>
+      <div id="historyEmpty" class="history-empty">Nog geen ritten opgeslagen.</div>
+      <ul id="historyList" class="history-list"></ul>
+    </section>
+
     <div id="status">Klik op "Start volgen" en geef locatie-toegang.</div>
   </main>
 
@@ -361,6 +500,13 @@
     const customSpeedInput = document.getElementById('customSpeed');
     const arrivalOutputEl = document.getElementById('arrivalOutput');
     const liveArrivalOutputEl = document.getElementById('liveArrivalOutput');
+    const liveEtaValueEl = document.getElementById('liveEtaValue');
+    const liveEtaDetailEl = document.getElementById('liveEtaDetail');
+    const trackingStatusEl = document.getElementById('trackingStatus');
+    const mapStatusEl = document.getElementById('mapStatus');
+    const historyListEl = document.getElementById('historyList');
+    const historyEmptyEl = document.getElementById('historyEmpty');
+    const clearHistoryBtn = document.getElementById('clearHistoryBtn');
     const kmUpBtn = document.getElementById('kmUpBtn');
     const kmPauseBtn = document.getElementById('kmPauseBtn');
     const kmDownBtn = document.getElementById('kmDownBtn');
@@ -389,6 +535,93 @@
     let userMarker = null;
     let routeLine = null;
     let hasCenteredMap = false;
+    let wakeLock = null;
+    let mapOnline = true;
+
+    const HISTORY_KEY = 'rideHistoryV1';
+
+    function loadHistory() {
+      try {
+        const raw = localStorage.getItem(HISTORY_KEY);
+        const data = raw ? JSON.parse(raw) : [];
+        return Array.isArray(data) ? data : [];
+      } catch (err) {
+        return [];
+      }
+    }
+
+    function saveHistory(items) {
+      try {
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(items));
+      } catch (err) {
+        statusEl.textContent = 'Kon historiek niet opslaan (localStorage geblokkeerd).';
+      }
+    }
+
+    function formatDateTime(ts) {
+      const date = new Date(ts);
+      const dd = String(date.getDate()).padStart(2, '0');
+      const mm = String(date.getMonth() + 1).padStart(2, '0');
+      const yy = date.getFullYear();
+      return `${dd}-${mm}-${yy} ${formatClock(date)}`;
+    }
+
+    function renderHistory() {
+      const items = loadHistory();
+      historyListEl.innerHTML = '';
+
+      if (items.length === 0) {
+        historyEmptyEl.style.display = 'block';
+        return;
+      }
+
+      historyEmptyEl.style.display = 'none';
+
+      items.forEach((item, index) => {
+        const li = document.createElement('li');
+        li.className = 'history-item';
+
+        const duration = formatTime(item.durationSec || 0);
+        li.innerHTML = `
+          <strong>Rit ${items.length - index}</strong>
+          <div class="history-meta">${formatDateTime(item.startTs)} → ${formatDateTime(item.endTs)}</div>
+          <div class="history-meta">Afstand: ${item.distanceKm.toFixed(2)} km · Gemiddeld: ${item.avgSpeedKmh.toFixed(1)} km/u</div>
+          <div class="history-meta">Duur: ${duration}</div>
+          <button data-index="${index}" class="secondary">Verwijder</button>
+        `;
+
+        historyListEl.appendChild(li);
+      });
+
+      historyListEl.querySelectorAll('button[data-index]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.dataset.index);
+          const itemsNow = loadHistory();
+          itemsNow.splice(idx, 1);
+          saveHistory(itemsNow);
+          renderHistory();
+        });
+      });
+    }
+
+    function addRideToHistory() {
+      if (!startTime || elapsedSeconds <= 0 || totalDistanceKm <= 0) return;
+
+      const avgSpeed = getAverageSpeed();
+      if (!Number.isFinite(avgSpeed) || avgSpeed <= 0) return;
+
+      const items = loadHistory();
+      items.unshift({
+        startTs: startTime,
+        endTs: Date.now(),
+        distanceKm: totalDistanceKm,
+        avgSpeedKmh: avgSpeed,
+        durationSec: elapsedSeconds
+      });
+
+      saveHistory(items);
+      renderHistory();
+    }
 
     function initMap() {
       if (typeof L === 'undefined') {
@@ -402,10 +635,22 @@
         zoomControl: true
       });
 
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      const tiles = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
         attribution: '&copy; OpenStreetMap-bijdragers'
-      }).addTo(map);
+      });
+
+      tiles.on('tileerror', () => {
+        mapOnline = false;
+        mapStatusEl.style.display = 'flex';
+      });
+
+      tiles.on('load', () => {
+        mapOnline = true;
+        mapStatusEl.style.display = navigator.onLine ? 'none' : 'flex';
+      });
+
+      tiles.addTo(map);
 
       userMarker = L.marker([52.3676, 4.9041]).addTo(map);
       routeLine = L.polyline([], {
@@ -413,6 +658,21 @@
         weight: 4,
         opacity: 0.9
       }).addTo(map);
+    }
+
+    async function requestWakeLock() {
+      if (!('wakeLock' in navigator)) return;
+      try {
+        wakeLock = await navigator.wakeLock.request('screen');
+      } catch (err) {
+        // Ignore wake lock errors (browser policy / battery saver)
+      }
+    }
+
+    function releaseWakeLock() {
+      if (!wakeLock) return;
+      wakeLock.release().catch(() => {});
+      wakeLock = null;
     }
 
     function updateMap(lat, lon) {
@@ -429,6 +689,12 @@
       } else {
         map.panTo(point, { animate: true, duration: 0.5 });
       }
+    }
+
+    function updateTrackingStatus(text, type) {
+      trackingStatusEl.textContent = text;
+      trackingStatusEl.classList.remove('paused', 'active', 'error');
+      trackingStatusEl.classList.add(type);
     }
 
     function haversineKm(lat1, lon1, lat2, lon2) {
@@ -497,12 +763,50 @@
       return Number.isFinite(custom) && custom >= 0 ? custom : 0;
     }
 
+    function updateLiveEtaDriven() {
+      const distance = Number(calcDistanceInput.value);
+
+      if (!Number.isFinite(distance) || distance <= 0) {
+        liveEtaValueEl.textContent = 'Vul een afstand groter dan 0 km in.';
+        liveEtaDetailEl.textContent = '';
+        return;
+      }
+
+      if (!startTime || elapsedSeconds <= 0 || totalDistanceKm <= 0) {
+        liveEtaValueEl.textContent = 'Rijd een stukje om ETA te berekenen.';
+        liveEtaDetailEl.textContent = '';
+        return;
+      }
+
+      const avgSpeed = getAverageSpeed();
+      if (!Number.isFinite(avgSpeed) || avgSpeed <= 0) {
+        liveEtaValueEl.textContent = 'Gemiddelde snelheid nog niet beschikbaar.';
+        liveEtaDetailEl.textContent = '';
+        return;
+      }
+
+      const remainingKm = Math.max(0, distance - totalDistanceKm);
+      if (remainingKm === 0) {
+        liveEtaValueEl.textContent = 'Bestemming bereikt.';
+        liveEtaDetailEl.textContent = 'Afstand volgens invoer gehaald.';
+        return;
+      }
+
+      const remainingHours = remainingKm / avgSpeed;
+      const eta = new Date(Date.now() + remainingHours * 3600000);
+      liveEtaValueEl.textContent = `ETA: ${formatClock(eta)}`;
+      liveEtaDetailEl.textContent =
+        `Gemiddelde ${avgSpeed.toFixed(1)} km/u, nog ${remainingKm.toFixed(2)} km`;
+    }
+
     function updateArrivalUi() {
       const startTimeValue = calcStartTimeInput.value;
       const distance = Number(calcDistanceInput.value);
       const speed = getCalcSpeed();
 
       customSpeedWrap.style.display = calcSpeedModeSelect.value === 'custom' ? 'block' : 'none';
+
+      updateLiveEtaDriven();
 
       if (!startTimeValue) {
         arrivalOutputEl.textContent = 'Kies een geldige starttijd.';
@@ -638,6 +942,7 @@
 
     function onPositionError(error) {
       statusEl.textContent = `Locatiefout (${error.code}): ${error.message}`;
+      updateTrackingStatus('GPS fout', 'error');
     }
 
     function startTracking() {
@@ -659,10 +964,12 @@
       });
 
       startTimer();
+      requestWakeLock();
+      updateTrackingStatus('Tracking actief', 'active');
       statusEl.textContent = 'Bezig met starten...';
     }
 
-    function stopTracking() {
+    function stopTracking(skipSave) {
       if (!isRunning) return;
       isRunning = false;
 
@@ -674,11 +981,18 @@
       stopTimer();
       lastLiveSpeedKmh = 0;
       updateUi();
+
+      if (!skipSave) {
+        addRideToHistory();
+      }
+
+      releaseWakeLock();
+      updateTrackingStatus('Tracking gepauzeerd', 'paused');
       statusEl.textContent = 'Tracking gepauzeerd.';
     }
 
     function resetTracking() {
-      stopTracking();
+      stopTracking(true);
 
       startTime = null;
       elapsedSeconds = 0;
@@ -694,6 +1008,8 @@
         routeLine.setLatLngs([]);
       }
 
+      releaseWakeLock();
+      updateTrackingStatus('Tracking gepauzeerd', 'paused');
       updateKmModeUi();
       updateUi();
       statusEl.textContent = 'Gerest. Klik op "Start volgen" om opnieuw te beginnen.';
@@ -706,7 +1022,7 @@
     }
 
     startBtn.addEventListener('click', startTracking);
-    stopBtn.addEventListener('click', stopTracking);
+    stopBtn.addEventListener('click', () => stopTracking(false));
     resetBtn.addEventListener('click', resetTracking);
     targetSpeedInput.addEventListener('input', updateUi);
     calcStartTimeInput.addEventListener('input', updateArrivalUi);
@@ -717,10 +1033,29 @@
     kmPauseBtn.addEventListener('click', () => setKilometerMode('pause'));
     kmDownBtn.addEventListener('click', () => setKilometerMode('down'));
     kmResetBtn.addEventListener('click', resetKilometerCounter);
+    clearHistoryBtn.addEventListener('click', () => {
+      saveHistory([]);
+      renderHistory();
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && isRunning) {
+        requestWakeLock();
+      }
+    });
+    window.addEventListener('offline', () => {
+      mapStatusEl.style.display = 'flex';
+    });
+    window.addEventListener('online', () => {
+      if (mapOnline) {
+        mapStatusEl.style.display = 'none';
+      }
+    });
 
     initMap();
     updateKmModeUi();
     updateUi();
+    renderHistory();
+    updateTrackingStatus('Tracking gepauzeerd', 'paused');
   </script>
 </body>
 </html>
